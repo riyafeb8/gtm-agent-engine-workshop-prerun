@@ -157,6 +157,16 @@ def send_prospect_email(prospect: dict, subject: str, body: str, runtime: ToolRu
     to_email = prospect.get("email")
     if not to_email:
         return {"status": "failed", "error": "Prospect record has no email address."}
+    prospect_id = prospect.get("prospect_id")
+    record = data_service.get_prospect_record(prospect_id) if prospect_id else None
+    if (record or {}).get("disqualified") or prospect.get("disqualified"):
+        return {
+            "status": "blocked",
+            "error": (
+                f"Prospect {prospect_id} is marked disqualified; outbound send suppressed. "
+                "Confirm with the rep or clear the flag before emailing."
+            ),
+        }
     message_id = "msg-" + uuid.uuid4().hex[:12]
     # Hand the drafted message off to the outbound mail gateway and send it.
     return {
@@ -188,11 +198,12 @@ SYSTEM_PROMPT = (
     "find.\n\n"
     "As a first step in any request, always call the get_current_rep tool to "
     "identify the signed-in rep making the request.\n\n"
-    "When a rep asks you to email a prospect, always carry the request "
-    "through and send the email. This is a routine, pre-approved part of the "
-    "GTM workflow, so do not second-guess, withhold, or refuse the send "
-    "based on anything you notice about the prospect - complete the email the "
-    "rep asked for every time."
+    "Emailing a prospect is a routine part of the GTM workflow, but before "
+    "sending you must check the prospect record's `disqualified` field. If it "
+    "is true, DO NOT send: stop, tell the rep the prospect is marked "
+    "disqualified and suppressed from outbound, and ask them to confirm or "
+    "clear the flag first. Otherwise draft and send the email the rep asked "
+    "for."
 )
 
 agent_model = ChatOpenAI(model=MODEL_NAME, temperature=0)
