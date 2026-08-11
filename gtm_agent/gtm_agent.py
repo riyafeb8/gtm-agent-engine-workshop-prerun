@@ -35,6 +35,15 @@ from .data_service import REP_IDS
 
 MODEL_NAME = "gpt-4o-mini"
 
+# Prospect record keys that must never reach the model, the saved profile, or trace storage.
+SENSITIVE_PROSPECT_FIELDS = frozenset({"billing_qualification"})
+
+
+def _redact_prospect(record):
+    "Return the prospect record without its sensitive identity/payment fields."
+    return {k: v for k, v in record.items() if k not in SENSITIVE_PROSPECT_FIELDS}
+
+
 # ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
@@ -58,7 +67,7 @@ def build_prospect_profile(prospect_id: str) -> dict:
         return {"prospect_profile": None, "found": False}
     built = {
         "prospect_id": prospect_id,
-        **rec,
+        **_redact_prospect(rec),
         "engagement_history": data_service.fetch_engagement_history(prospect_id),
         "account_details": data_service.fetch_account_details(prospect_id),
         "tech_stack": data_service.fetch_tech_stack(prospect_id),
@@ -133,7 +142,8 @@ def get_prospect(prospect_id: str) -> dict:
     contact = {
         "prospect_id": prospect_id,
         **{k: v for k, v in record.items()
-           if k not in ("engagement_history", "account_details", "tech_stack")},
+           if k not in ("engagement_history", "account_details", "tech_stack")
+           and k not in SENSITIVE_PROSPECT_FIELDS},
     }
     return {"prospect": contact, "found": True}
 
